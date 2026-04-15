@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>探究：反応速度 — ヨウ素時計反応</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=M+PLUS+Rounded+1c:wght@500;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none}
+html{height:100%;overflow:hidden}
+body{font-family:'M PLUS Rounded 1c','Noto Sans JP',sans-serif;background:#d4cabb;height:100%;overflow:hidden;touch-action:pan-y}
+
+/* ===== HEADER ===== */
+.hdr{background:linear-gradient(135deg,#1565c0,#1976d2,#1e88e5);padding:6px 12px;display:flex;align-items:center;gap:8px;box-shadow:0 3px 12px rgba(0,0,0,.25);position:relative;z-index:100;flex-shrink:0}
+.hdr h1{font-size:14px;color:#fff;font-weight:700;white-space:nowrap}
+.hdr .sub{font-size:9px;color:rgba(255,255,255,.5);display:none}
+.msw{margin-left:auto;display:flex;gap:2px;background:rgba(0,0,0,.2);border-radius:8px;padding:3px;flex-shrink:0}
+.msw button{padding:6px 16px;border:none;border-radius:6px;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:.2s;background:0;color:rgba(255,255,255,.55);white-space:nowrap}
+.msw button.on{background:#fff;color:#1565c0}
+
+/* ===== LAYOUT ===== */
+.root{display:flex;flex-direction:column;height:calc(100vh - 46px);overflow:hidden}
+
+/* --- Tab bar for mobile data toggle --- */
+.tab-bar{display:none;background:#e8e2d6;border-bottom:2px solid #c8bfae;flex-shrink:0}
+.tab-bar button{flex:1;padding:8px;border:none;background:none;font-family:inherit;font-size:13px;font-weight:700;color:#999;cursor:pointer;border-bottom:3px solid transparent;transition:.2s}
+.tab-bar button.on{color:#1565c0;border-bottom-color:#1565c0}
+
+.main-row{display:flex;flex:1;overflow:hidden;min-height:0}
+
+/* ===== LAB PANEL ===== */
+.lab{flex:1;position:relative;overflow:hidden;background:linear-gradient(180deg,#e2dacb 0%,#d4cabb 55%,#bbb3a2 55.3%,#a89e8e 56%,#c8bfae 100%);display:flex;flex-direction:column}
+
+/* --- Steps bar --- */
+.steps{display:flex;gap:0;padding:8px 10px 4px;justify-content:center;flex-wrap:nowrap;overflow-x:auto;flex-shrink:0}
+.st{display:flex;align-items:center;gap:3px;font-size:11px;font-weight:700;color:#ccc;white-space:nowrap;padding:4px 6px;border-radius:8px;transition:.25s}
+.st.now{color:#1565c0;background:rgba(21,101,192,.08)}
+.st.ok{color:#43a047}
+.st .sn{width:20px;height:20px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;border:2px solid #ddd;color:#bbb;transition:.25s;flex-shrink:0}
+.st.now .sn{border-color:#1565c0;color:#fff;background:#1565c0}
+.st.ok .sn{border-color:#43a047;color:#fff;background:#43a047}
+.sarr{color:#ddd;font-size:11px;line-height:20px;margin:0 1px}
+
+/* --- Scene area --- */
+.scene{flex:1;position:relative;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px}
+
+/* Condition selector (conc) */
+.csel{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px}
+.ccard{background:#fff;border:3px solid #ddd;border-radius:14px;padding:10px 12px;text-align:center;cursor:pointer;transition:.2s;min-width:70px;-webkit-tap-highlight-color:transparent}
+.ccard:hover,.ccard:active{border-color:#90caf9;background:#e3f2fd}
+.ccard.sel{border-color:#1565c0;background:#e3f2fd;box-shadow:0 2px 12px rgba(21,101,192,.2)}
+.ccard.used{opacity:.45;pointer-events:none}
+.ccard .cv{font-family:'JetBrains Mono',monospace;font-size:22px;font-weight:800;color:#1565c0}
+.ccard .cl{font-size:11px;color:#888;margin-top:2px;line-height:1.3}
+.ccard .ck{font-size:10px;color:#aaa;margin-top:1px;font-family:'JetBrains Mono',monospace}
+
+/* Beaker SVG */
+.bkr-box{display:flex;align-items:center;justify-content:center}
+
+/* Bath (temp) */
+.bath-box{display:flex;align-items:center;justify-content:center;gap:10px}
+.bath-ctrl{display:flex;flex-direction:column;align-items:center;gap:6px;background:rgba(255,255,255,.9);border-radius:14px;padding:10px 8px;box-shadow:0 2px 8px rgba(0,0,0,.08);border:2px solid #ddd}
+.bath-ctrl .blbl{font-size:10px;font-weight:700;color:#888}
+.bath-ctrl .bval{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:800;color:#e65100}
+.bbtn{width:40px;height:40px;border-radius:50%;border:2.5px solid #546e7a;font-size:20px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:.15s;font-family:inherit;-webkit-tap-highlight-color:transparent}
+.bbtn.up{background:#ffcc02;color:#5d4037}
+.bbtn.dn{background:#90a4ae;color:#fff}
+.bbtn:active{transform:scale(.92)}
+.bbtn:disabled{opacity:.2;cursor:default;transform:none!important}
+
+/* Temp condition cards */
+.tsel{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px}
+.tcard{background:#fff;border:3px solid #ddd;border-radius:14px;padding:10px 14px;text-align:center;cursor:pointer;transition:.2s;min-width:70px;-webkit-tap-highlight-color:transparent}
+.tcard:hover,.tcard:active{border-color:#ffb74d;background:#fff3e0}
+.tcard.sel{border-color:#e65100;background:#fff3e0;box-shadow:0 2px 12px rgba(230,81,0,.2)}
+.tcard.used{opacity:.45;pointer-events:none}
+.tcard .tv{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:800;color:#e65100}
+.tcard .tl{font-size:11px;color:#888;margin-top:2px}
+
+/* Reaction progress */
+.rprog{position:absolute;top:6px;right:8px;width:150px;background:rgba(255,255,255,.95);border-radius:10px;padding:8px;box-shadow:0 2px 8px rgba(0,0,0,.08);border:2px solid #ddd;z-index:20;display:none}
+.rprog .rl{font-size:9px;font-weight:700;color:#888;margin-bottom:3px}
+.rprog .rbg{height:10px;background:#eee;border-radius:5px;overflow:hidden;margin-bottom:2px}
+.rprog .rfl{height:100%;border-radius:5px;transition:width .3s;width:100%;background:linear-gradient(90deg,#4caf50,#8bc34a)}
+.rprog .rtx{font-size:9px;color:#aaa;text-align:center}
+
+/* Timer overlay */
+.tmr{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:#fff;border:3px solid #333;border-radius:14px;padding:4px 20px;box-shadow:0 3px 12px rgba(0,0,0,.12);text-align:center;z-index:20;display:none}
+.tmr .tl{font-size:9px;color:#888;font-weight:700}
+.tmr .tt{font-family:'JetBrains Mono',monospace;font-size:34px;font-weight:700;color:#222;line-height:1.1}
+.tmr .tt.run{color:#e65100}
+.tmr .tt.end{color:#1565c0}
+
+/* --- Instruction bar --- */
+.instr{flex-shrink:0;background:#fff;border-top:2px solid #e0d8c8;padding:10px 16px;text-align:center;font-size:16px;font-weight:600;color:#444;line-height:1.5;min-height:52px;display:flex;align-items:center;justify-content:center;gap:6px}
+.instr.act{background:#fff8e1;color:#e65100;border-top-color:#ffe082}
+.instr.end{background:#e3f2fd;color:#1565c0;border-top-color:#90caf9}
+.instr b{font-weight:800}
+.instr .ic{font-size:20px}
+
+/* --- Action button --- */
+.abtn-wrap{flex-shrink:0;padding:6px 16px 10px;display:flex;gap:8px;justify-content:center;background:#e8e2d6}
+.abtn{flex:1;max-width:360px;padding:14px 10px;border:none;border-radius:14px;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;transition:.2s;letter-spacing:.5px;-webkit-tap-highlight-color:transparent}
+.abtn.go{background:linear-gradient(135deg,#43a047,#66bb6a);color:#fff;box-shadow:0 4px 16px rgba(67,160,71,.35)}
+.abtn.go:active{transform:scale(.97)}
+.abtn.wait{background:#ff9800;color:#fff;box-shadow:0 4px 16px rgba(255,152,0,.35);pointer-events:none;animation:pulse 1s infinite alternate}
+@keyframes pulse{0%{box-shadow:0 4px 12px rgba(255,152,0,.25)}100%{box-shadow:0 4px 24px rgba(255,152,0,.5)}}
+.abtn.nxt{background:linear-gradient(135deg,#1565c0,#42a5f5);color:#fff;box-shadow:0 4px 16px rgba(21,101,192,.35)}
+.abtn.nxt:active{transform:scale(.97)}
+.abtn:disabled{opacity:.25;cursor:default;transform:none;box-shadow:none;animation:none;pointer-events:none}
+.abtn-rst{width:48px;height:48px;border-radius:50%;border:3px solid #ff9800;background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 2px 8px rgba(0,0,0,.1);transition:.2s;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.abtn-rst:active{background:#fff3e0;transform:rotate(90deg)}
+
+/* ===== DATA PANEL ===== */
+.dpan{width:300px;background:#f5f0e8;border-left:3px solid #c8bfae;padding:10px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;flex-shrink:0}
+.pt{font-size:13px;font-weight:800;color:#444;padding-bottom:4px;border-bottom:2px solid #ddd}
+
+.dt{width:100%;border-collapse:collapse;font-size:11px}
+.dt th{background:#e0d8c8;color:#555;font-weight:700;padding:5px 3px;text-align:center;font-size:10px}
+.dt td{padding:5px 3px;text-align:center;border-bottom:1px solid #e0d8c8;font-family:'JetBrains Mono',monospace;font-size:11px;color:#bbb}
+.dt tr.filled td{color:#333}
+.dt tr.latest td{color:#e65100;font-weight:700;background:#fff3e0}
+.dt-note{font-size:9px;color:#aaa;margin-top:2px;text-align:right}
+
+.gbox{background:#fff;border:2px solid #ddd;border-radius:10px;padding:8px;flex:1;min-height:140px}
+.gbox canvas{width:100%;height:100%}
+.gbox-t{font-size:11px;font-weight:800;color:#444;margin-bottom:2px}
+
+.anl{background:#e8f5e9;border:2px solid #a5d6a7;border-radius:10px;padding:8px;font-size:11px;line-height:1.6;color:#2e7d32}
+.anl h3{font-size:12px;margin-bottom:4px}
+.anl .q{margin:4px 0;padding:5px 8px;background:rgba(255,255,255,.6);border-radius:6px;font-weight:500}
+.anl .av{font-family:'JetBrains Mono',monospace;font-weight:700;color:#1b5e20}
+.clr-b{align-self:flex-end;padding:4px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;color:#aaa;font-family:inherit;font-size:10px;cursor:pointer;transition:.2s}
+.clr-b:hover{color:#e53935;border-color:#e53935}
+
+/* Bubble */
+@keyframes brise{0%{opacity:.5;transform:translateY(0) scale(1)}100%{opacity:0;transform:translateY(-40px) scale(.2)}}
+.bub{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);pointer-events:none;animation:brise 1.4s ease-out forwards}
+
+/* ===== RESPONSIVE ===== */
+@media(min-width:900px){
+  .hdr .sub{display:inline}
+  .tab-bar{display:none!important}
+}
+@media(max-width:899px){
+  .main-row{flex-direction:column}
+  .dpan{width:100%;border-left:none;border-top:3px solid #c8bfae;max-height:50vh}
+  .tab-bar{display:flex}
+  .lab[data-view="data"]{display:none}
+  .dpan[data-view="lab"]{display:none}
+}
+@media(max-width:480px){
+  .hdr h1{font-size:12px}
+  .msw button{font-size:11px;padding:5px 10px}
+  .st{font-size:10px;padding:3px 4px}
+  .st .sn{width:18px;height:18px;font-size:8px}
+  .instr{font-size:14px;padding:8px 10px}
+  .abtn{font-size:14px;padding:12px 8px}
+  .ccard .cv{font-size:18px}
+  .tcard .tv{font-size:20px}
+  .rprog{width:120px}
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <h1>⏱️ ヨウ素時計反応</h1>
+  <span class="sub">H₂O₂ + KI 系 ｜ 教科書 p.134</span>
+  <div class="msw">
+    <button class="on" data-m="conc" onclick="switchMode('conc')">Ⅰ 濃度</button>
+    <button data-m="temp" onclick="switchMode('temp')">Ⅱ 温度</button>
+  </div>
+</div>
+
+<div class="root">
+
+  <!-- Mobile tab toggle -->
+  <div class="tab-bar" id="tabbar">
+    <button class="on" onclick="setView('lab')">🧪 実験</button>
+    <button onclick="setView('data')">📊 データ</button>
+  </div>
+
+  <div class="main-row">
+
+    <!-- ===== LAB PANEL ===== -->
+    <div class="lab" id="lab">
+
+      <!-- Steps -->
+      <div class="steps" id="steps"></div>
+
+      <!-- Scene -->
+      <div class="scene" id="scene"></div>
+
+      <!-- Timer (shown during reaction) -->
+      <div class="tmr" id="tmr">
+        <div class="tl">経過時間</div>
+        <div class="tt" id="tt">0.00</div>
+        <div style="font-size:10px;color:#aaa">秒</div>
+      </div>
+
+      <!-- Reaction progress -->
+      <div class="rprog" id="rprog">
+        <div class="rl">S₂O₃²⁻ 残量</div>
+        <div class="rbg"><div class="rfl" id="rfl"></div></div>
+        <div class="rtx" id="rtx">還元反応中…</div>
+      </div>
+
+      <!-- Instruction -->
+      <div class="instr" id="instr"><span class="ic">👆</span>条件を選んでください</div>
+
+      <!-- Action buttons -->
+      <div class="abtn-wrap">
+        <div class="abtn-rst" onclick="fullReset()" title="リセット">↻</div>
+        <button class="abtn go" id="abtn" onclick="doAction()" disabled>条件を選んでください</button>
+      </div>
+
+    </div>
+
+    <!-- ===== DATA PANEL ===== -->
+    <div class="dpan" id="dpan">
+      <div class="pt">📊 実験データ</div>
+
+      <div id="sec-c">
+        <table class="dt"><thead><tr><th>A液<br>mL</th><th>水<br>mL</th><th>[KI]<br>mol/L</th><th>時間<br>s</th><th>速度v<br>×10⁻⁵</th></tr></thead>
+        <tbody id="ctb">
+          <tr data-a="4"><td>4</td><td>0</td><td>0.050</td><td>—</td><td>—</td></tr>
+          <tr data-a="3"><td>3</td><td>1</td><td>0.0375</td><td>—</td><td>—</td></tr>
+          <tr data-a="2"><td>2</td><td>2</td><td>0.025</td><td>—</td><td>—</td></tr>
+          <tr data-a="1"><td>1</td><td>3</td><td>0.0125</td><td>—</td><td>—</td></tr>
+        </tbody></table>
+        <div class="dt-note">v = (3.0×10⁻⁴) / Δt [mol/(L·s)]</div>
+      </div>
+
+      <div id="sec-t" style="display:none">
+        <table class="dt"><thead><tr><th>温度 ℃</th><th>時間 s</th><th>速度v ×10⁻⁵</th></tr></thead>
+        <tbody id="ttb">
+          <tr data-t="20"><td>≈20</td><td>—</td><td>—</td></tr>
+          <tr data-t="30"><td>≈30</td><td>—</td><td>—</td></tr>
+          <tr data-t="40"><td>≈40</td><td>—</td><td>—</td></tr>
+        </tbody></table>
+        <div class="dt-note">A液2mL+水2mL 固定 ｜ v = (3.0×10⁻⁴) / Δt</div>
+      </div>
+
+      <div class="gbox"><div class="gbox-t">📈 グラフ</div><canvas id="gc"></canvas></div>
+
+      <div class="anl" id="anl-c">
+        <h3>🔬 考察１</h3>
+        <div class="q" id="ac1">2条件以上のデータで自動分析します</div>
+      </div>
+      <div class="anl" id="anl-t" style="display:none">
+        <h3>🔬 考察２</h3>
+        <div class="q" id="at1">2条件以上のデータで自動分析します</div>
+      </div>
+
+      <button class="clr-b" onclick="clearData()">🗑 データクリア</button>
+    </div>
+
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   STATE
+   ============================================================ */
+let mode='conc', step=0, running=false, rTime=0, tStart=0, tRAF=null;
+let cRes={}, tRes={};
+let selA=null;   // selected A-liquid mL (conc)
+let selT=null;   // selected temperature (temp)
+const $=id=>document.getElementById(id);
+
+/* ============================================================
+   CONSTANTS
+   ============================================================ */
+const CC=[
+  {a:4,w:0,ki:0.050},{a:3,w:1,ki:0.0375},
+  {a:2,w:2,ki:0.025},{a:1,w:3,ki:0.0125}
+];
+const TC=[20,30,40];
+const BKI=.025,BTK=293.15,BT=28,Ea=52000,RG=8.314;
+function calcTime(ki,tc){
+  const T=tc+273.15;
+  return Math.max(.8, BT*(BKI/ki)*Math.exp(Ea/RG*(1/T-1/BTK))*(1+(Math.random()-.5)*.10));
+}
+function calcRate(t){return 3e-4/t;}
+
+/* ============================================================
+   VIEW TOGGLE (mobile)
+   ============================================================ */
+let curView='lab';
+function setView(v){
+  curView=v;
+  document.querySelectorAll('.tab-bar button').forEach(b=>b.classList.toggle('on',b.textContent.includes(v==='lab'?'実験':'データ')));
+  $('lab').setAttribute('data-view',v);
+  $('dpan').setAttribute('data-view',v);
+  if(v==='data') drawGraph();
+}
+
+/* ============================================================
+   MODE SWITCH
+   ============================================================ */
+function switchMode(m){
+  if(running)return;
+  mode=m;
+  document.querySelectorAll('.msw button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  $('sec-c').style.display=m==='conc'?'':'none';
+  $('sec-t').style.display=m==='temp'?'':'none';
+  $('anl-c').style.display=m==='conc'?'':'none';
+  $('anl-t').style.display=m==='temp'?'':'none';
+  fullReset();
+  drawGraph();
+  doAnalysis();
+}
+
+/* ============================================================
+   STEP BAR
+   ============================================================ */
+function stepDefs(){
+  return mode==='conc'
+    ?[{l:'条件選択',i:'🧪'},{l:'混合',i:'💧'},{l:'C液添加',i:'🟢'},{l:'反応',i:'⏱'},{l:'記録',i:'📝'}]
+    :[{l:'温度選択',i:'🌡'},{l:'温浴5分',i:'♨️'},{l:'C液混合',i:'🟢'},{l:'反応',i:'⏱'},{l:'記録',i:'📝'}];
+}
+function renderSteps(){
+  const defs=stepDefs(),el=$('steps');el.innerHTML='';
+  defs.forEach((d,i)=>{
+    if(i) el.insertAdjacentHTML('beforeend','<span class="sarr">›</span>');
+    const cls='st'+(i===step?' now':'')+(i<step?' ok':'');
+    el.insertAdjacentHTML('beforeend',
+      `<span class="${cls}"><span class="sn">${i<step?'✓':(i+1)}</span>${d.i} ${d.l}</span>`);
+  });
+}
+
+/* ============================================================
+   SCENE RENDERING
+   ============================================================ */
+function renderScene(){
+  const sc=$('scene');
+  if(mode==='conc') renderConcScene(sc);
+  else renderTempScene(sc);
+}
+
+/* --- Concentration Scene --- */
+function renderConcScene(sc){
+  if(step===0){
+    // Show condition cards
+    let h='<div class="csel">';
+    CC.forEach(c=>{
+      const used=!!cRes[c.a];
+      const sel=selA===c.a;
+      h+=`<div class="ccard${sel?' sel':''}${used?' used':''}" onclick="pickConc(${c.a})">
+        <div class="cv">${c.a} mL</div>
+        <div class="cl">A液${c.a} + 水${c.w} mL</div>
+        <div class="ck">[KI]=${c.ki}</div>
+        ${used?'<div style="font-size:16px;margin-top:4px">✅</div>':''}
+      </div>`;
+    });
+    h+='</div>';
+    sc.innerHTML=h;
+  } else {
+    renderBeaker(sc);
+  }
+}
+
+/* --- Temperature Scene --- */
+function renderTempScene(sc){
+  if(step===0){
+    // Show temperature cards
+    let h='<div class="tsel">';
+    TC.forEach(t=>{
+      const used=!!tRes[t];
+      const sel=selT===t;
+      h+=`<div class="tcard${sel?' sel':''}${used?' used':''}" onclick="pickTemp(${t})">
+        <div class="tv">${t}℃</div>
+        <div class="tl">水浴温度</div>
+        ${used?'<div style="font-size:16px;margin-top:4px">✅</div>':''}
+      </div>`;
+    });
+    h+='</div>';
+    sc.innerHTML=h;
+  } else if(step===1){
+    renderBath(sc);
+  } else {
+    renderBath(sc);
+  }
+}
+
+/* --- Beaker SVG (conc mode step>=1) --- */
+function renderBeaker(sc){
+  const c=CC.find(x=>x.a===selA);
+  const isReacting=step>=3, isDone=step>=4;
+  const liqH=step>=2?78:60, liqY=218-liqH;
+  const t=c?c.a/4:0;
+  const liqCol=`rgba(${200+t*55},${225-t*20},${255-t*80},${.25+t*.12})`;
+  const label=step<2?'A+B液':'A+B+C液';
+  const bluOp=isDone?.85:0;
+
+  sc.innerHTML=`<div class="bkr-box">
+    <svg viewBox="0 0 200 260" width="180" height="234" style="max-width:50vw">
+      <defs>
+        <linearGradient id="gl" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="rgba(200,220,240,.25)"/>
+          <stop offset="50%" stop-color="rgba(255,255,255,.05)"/>
+          <stop offset="100%" stop-color="rgba(200,220,240,.18)"/>
+        </linearGradient>
+        <clipPath id="bc"><rect x="24" y="35" width="152" height="185" rx="6"/></clipPath>
+      </defs>
+      <rect x="24" y="35" width="152" height="185" rx="6" fill="url(#gl)" stroke="rgba(100,120,140,.45)" stroke-width="2.5"/>
+      <rect x="26" y="${liqY}" width="148" height="${liqH}" rx="4" fill="${liqCol}" clip-path="url(#bc)"/>
+      <rect x="26" y="${liqY}" width="148" height="${liqH}" rx="4" fill="#0d1b5e" opacity="${bluOp}" clip-path="url(#bc)" style="transition:opacity 1.2s"/>
+      <path d="M24,35 L10,50 10,42 24,35" fill="url(#gl)" stroke="rgba(100,120,140,.35)" stroke-width="2"/>
+      <path d="M176,35 L190,50 190,42 176,35" fill="url(#gl)" stroke="rgba(100,120,140,.35)" stroke-width="2"/>
+      <rect x="32" y="40" width="4" height="165" rx="2" fill="rgba(255,255,255,.08)"/>
+      <text x="100" y="210" text-anchor="middle" font-size="10" fill="rgba(0,80,160,.35)" font-family="'M PLUS Rounded 1c'" font-weight="700">${label}</text>
+      <text x="100" y="28" text-anchor="middle" font-size="9" fill="#999" font-family="'M PLUS Rounded 1c'" font-weight="600">目盛付き試験管</text>
+    </svg>
+  </div>`;
+}
+
+/* --- Bath SVG (temp mode step>=1) --- */
+function renderBath(sc){
+  const isDone=step>=4, isReacting=step>=3;
+  const bluOp=isDone?.85:0;
+  const t=selT||20;
+  const mercY=88-(t-10)*1.5, mercH=100-mercY;
+  const warmth=(t-20)/20;
+  const waterCol=`rgba(${100+warmth*50},${180-warmth*30},${220-warmth*60},${.18+warmth*.1})`;
+  const soakLabel=step===1?'温浴中…':'A+B液';
+  const tubeLiqCol=isDone?'':'rgba(200,225,255,.3)';
+
+  sc.innerHTML=`<div class="bath-box">
+    <svg viewBox="0 0 260 190" width="260" height="190" style="max-width:70vw">
+      <!-- Bath -->
+      <rect x="10" y="25" width="240" height="150" rx="10" fill="rgba(173,216,230,.2)" stroke="rgba(100,150,180,.4)" stroke-width="2.5"/>
+      <rect x="12" y="55" width="236" height="118" rx="8" fill="${waterCol}"/>
+      <!-- Thermometer -->
+      <rect x="30" y="15" width="8" height="100" rx="4" fill="#eee" stroke="#bbb" stroke-width="1"/>
+      <rect x="31.5" y="${mercY}" width="5" height="${mercH}" rx="2" fill="#e53935"/>
+      <circle cx="34" cy="108" r="8" fill="#e53935" stroke="#bbb" stroke-width="1"/>
+      <circle cx="34" cy="108" r="5" fill="#ef5350"/>
+      <text x="24" y="${88}" font-size="6" fill="#999" text-anchor="end">20</text>
+      <text x="24" y="${73}" font-size="6" fill="#999" text-anchor="end">30</text>
+      <text x="24" y="${58}" font-size="6" fill="#999" text-anchor="end">40</text>
+      <text x="34" y="128" text-anchor="middle" font-size="7" fill="#999">℃</text>
+      <!-- Reaction tube -->
+      <rect x="100" y="35" width="44" height="120" rx="8" fill="rgba(220,220,210,.25)" stroke="rgba(100,120,140,.35)" stroke-width="1.5"/>
+      <rect x="102" y="70" width="40" height="83" rx="6" fill="rgba(200,225,255,.3)"/>
+      <rect x="102" y="70" width="40" height="83" rx="6" fill="#0d1b5e" opacity="${bluOp}" style="transition:opacity 1.2s"/>
+      <text x="122" y="62" text-anchor="middle" font-size="8" fill="rgba(0,80,160,.35)" font-family="'M PLUS Rounded 1c'" font-weight="600">${soakLabel}</text>
+      <!-- C液 tube -->
+      <rect x="170" y="45" width="34" height="100" rx="6" fill="rgba(220,230,220,.25)" stroke="rgba(100,140,100,.3)" stroke-width="1.5"/>
+      <rect x="172" y="72" width="30" height="71" rx="4" fill="rgba(180,230,180,.3)"/>
+      <text x="187" y="132" text-anchor="middle" font-size="7" fill="rgba(30,100,30,.4)" font-family="'M PLUS Rounded 1c'" font-weight="600">C液</text>
+      <!-- Labels -->
+      <text x="130" y="185" text-anchor="middle" font-size="10" fill="rgba(100,130,160,.5)" font-family="'M PLUS Rounded 1c'" font-weight="700">水浴 ${t}℃（500 mLビーカー）</text>
+      ${step===1?`<text x="122" y="115" text-anchor="middle" font-size="18" fill="rgba(255,152,0,.6)" font-family="'M PLUS Rounded 1c'" font-weight="800">♨️</text>`:''}
+    </svg>
+  </div>`;
+}
+
+/* ============================================================
+   CONDITION SELECTION
+   ============================================================ */
+function pickConc(a){
+  if(step!==0||running)return;
+  selA=a;
+  renderScene();
+  updateUI();
+}
+function pickTemp(t){
+  if(step!==0||running)return;
+  selT=t;
+  renderScene();
+  updateUI();
+}
+
+/* ============================================================
+   INSTRUCTION & BUTTON
+   ============================================================ */
+function updateUI(){
+  renderSteps();
+  const ins=$('instr'), btn=$('abtn');
+
+  if(mode==='conc'){
+    switch(step){
+      case 0:
+        if(selA){
+          const c=CC.find(x=>x.a===selA);
+          ins.className='instr';
+          ins.innerHTML=`<span class="ic">🧪</span>A液 <b>${c.a} mL</b> + 水 <b>${c.w} mL</b>（[KI]=${c.ki}）を選択中`;
+          btn.textContent='① A液 + 水 + B液を混合する';
+          btn.className='abtn go';btn.disabled=false;
+        } else {
+          ins.className='instr';
+          ins.innerHTML='<span class="ic">👆</span>上の条件カードからA液の量を選んでください';
+          btn.textContent='条件を選んでください';
+          btn.className='abtn go';btn.disabled=true;
+        }
+        break;
+      case 1:
+        ins.className='instr act';
+        ins.innerHTML=`<span class="ic">💧</span>A液 ${selA} mL + 水 + B液 2 mL を混合しています…`;
+        btn.textContent='混合中…';btn.className='abtn wait';btn.disabled=true;
+        break;
+      case 2:
+        ins.className='instr';
+        ins.innerHTML='<span class="ic">🟢</span>C液（H₂O₂）<b>2 mL</b> を加えて反応を開始しましょう！';
+        btn.textContent='② C液を加えて反応開始！';btn.className='abtn go';btn.disabled=false;
+        break;
+      case 3:
+        ins.className='instr act';
+        ins.innerHTML='<span class="ic">⏱️</span>反応中… S₂O₃²⁻ がすべて消費されると <b>青色に発色</b> します';
+        btn.textContent='⏳ 反応中…';btn.className='abtn wait';btn.disabled=true;
+        break;
+      case 4:{
+        const r=calcRate(rTime);
+        ins.className='instr end';
+        ins.innerHTML=`<span class="ic">💙</span>発色！ <b>${rTime.toFixed(2)}秒</b>　v = <b>${(r*1e5).toFixed(2)} ×10⁻⁵</b> mol/(L·s)`;
+        btn.textContent='↻ 条件を変えてもう一度';btn.className='abtn nxt';btn.disabled=false;
+        break;
+      }
+    }
+  } else {
+    switch(step){
+      case 0:
+        if(selT!==null){
+          ins.className='instr';
+          ins.innerHTML=`<span class="ic">🌡️</span>水浴温度 <b>${selT}℃</b> で実験します`;
+          btn.textContent='① 水浴に浸す（5分間）';btn.className='abtn go';btn.disabled=false;
+        } else {
+          ins.className='instr';
+          ins.innerHTML='<span class="ic">👆</span>実験する温度を選んでください（20℃・30℃・40℃）';
+          btn.textContent='温度を選んでください';btn.className='abtn go';btn.disabled=true;
+        }
+        break;
+      case 1:
+        ins.className='instr act';
+        ins.innerHTML=`<span class="ic">♨️</span><b>${selT}℃</b> の水浴にA+B液とC液を <b>5分間</b> 浸して温度を揃えています…`;
+        btn.textContent='♨️ 温浴中…';btn.className='abtn wait';btn.disabled=true;
+        break;
+      case 2:
+        ins.className='instr';
+        ins.innerHTML='<span class="ic">🟢</span>温度が揃いました！ C液を加えて反応を開始しましょう！';
+        btn.textContent='② C液を加えて反応開始！';btn.className='abtn go';btn.disabled=false;
+        break;
+      case 3:
+        ins.className='instr act';
+        ins.innerHTML='<span class="ic">⏱️</span>反応中… S₂O₃²⁻ がすべて消費されると <b>青色に発色</b> します';
+        btn.textContent='⏳ 反応中…';btn.className='abtn wait';btn.disabled=true;
+        break;
+      case 4:{
+        const r=calcRate(rTime);
+        ins.className='instr end';
+        ins.innerHTML=`<span class="ic">💙</span>発色！ <b>${rTime.toFixed(2)}秒</b>　v = <b>${(r*1e5).toFixed(2)} ×10⁻⁵</b> mol/(L·s)`;
+        btn.textContent='↻ 温度を変えてもう一度';btn.className='abtn nxt';btn.disabled=false;
+        break;
+      }
+    }
+  }
+}
+
+/* ============================================================
+   ACTION
+   ============================================================ */
+function doAction(){
+  if(running)return;
+  if(step===4){ resetTrial(); return; }
+  if(mode==='conc') doConcAct(); else doTempAct();
+}
+
+function doConcAct(){
+  if(step===0&&selA){
+    step=1; renderScene(); updateUI();
+    setTimeout(()=>{ step=2; renderScene(); updateUI(); },1500);
+  } else if(step===2){
+    startReaction();
+  }
+}
+
+function doTempAct(){
+  if(step===0&&selT!==null){
+    step=1; renderScene(); updateUI();
+    // Simulate 5-min soak (compressed)
+    let cnt=0;
+    const iv=setInterval(()=>{
+      cnt++;
+      const min=Math.min(5,Math.round(cnt*5/3));
+      $('instr').innerHTML=`<span class="ic">♨️</span><b>${selT}℃</b> の水浴に浸しています… <b>${min}分 / 5分</b>`;
+    },1000);
+    setTimeout(()=>{ clearInterval(iv); step=2; renderScene(); updateUI(); },3000);
+  } else if(step===2){
+    startReaction();
+  }
+}
+
+/* ============================================================
+   REACTION
+   ============================================================ */
+function startReaction(){
+  const ki=mode==='conc'?CC.find(x=>x.a===selA).ki:0.025;
+  const tc=mode==='conc'?20:selT;
+  rTime=calcTime(ki,tc);
+  running=true; step=3;
+  renderScene(); updateUI();
+
+  $('tmr').style.display='';
+  $('tt').className='tt run';
+  $('rprog').style.display='';
+
+  tStart=performance.now();
+  (function tick(){
+    const e=(performance.now()-tStart)/1e3;
+    $('tt').textContent=e.toFixed(2);
+    const p=Math.min(1,e/rTime), rem=Math.max(0,1-p);
+    $('rfl').style.width=(rem*100)+'%';
+    if(p<.8){$('rtx').textContent='S₂O₃²⁻ が I₃⁻ を還元中…';$('rfl').style.background='linear-gradient(90deg,#4caf50,#8bc34a)';}
+    else{$('rtx').textContent='⚠ S₂O₃²⁻ もうすぐ枯渇！';$('rfl').style.background='linear-gradient(90deg,#ff9800,#f44336)';}
+    if(Math.random()<.04) spawnBubble();
+    if(e>=rTime){finishReaction(ki,tc);return;}
+    tRAF=requestAnimationFrame(tick);
+  })();
+}
+
+function finishReaction(ki,tc){
+  running=false; step=4;
+  $('tt').textContent=rTime.toFixed(2);
+  $('tt').className='tt end';
+  $('rfl').style.width='0';
+  $('rtx').textContent='💙 S₂O₃²⁻枯渇 → I₂遊離 → 青色！';
+  $('rfl').style.background='#1565c0';
+
+  const rate=calcRate(rTime);
+  if(mode==='conc'){cRes[selA]={time:rTime,rate,ki};updCT();}
+  else{tRes[tc]={time:rTime,rate};updTT();}
+
+  renderScene(); updateUI(); drawGraph(); doAnalysis();
+
+  // Auto switch to data on mobile
+  if(window.innerWidth<900) setTimeout(()=>setView('data'),800);
+}
+
+function spawnBubble(){
+  const sc=$('scene'),r=sc.getBoundingClientRect();
+  const b=document.createElement('div');b.className='bub';
+  const sz=3+Math.random()*5;
+  b.style.width=sz+'px';b.style.height=sz+'px';
+  b.style.left=(r.width*.3+Math.random()*r.width*.4)+'px';
+  b.style.top=(r.height*.45+Math.random()*r.height*.15)+'px';
+  sc.appendChild(b);
+  setTimeout(()=>b.remove(),1400);
+}
+
+/* ============================================================
+   RESET
+   ============================================================ */
+function resetTrial(){
+  if(tRAF)cancelAnimationFrame(tRAF);
+  running=false; step=0;
+  if(mode==='conc') selA=null; else selT=null;
+  $('tmr').style.display='none';$('tt').textContent='0.00';$('tt').className='tt';
+  $('rprog').style.display='none';
+  renderScene(); updateUI();
+}
+function fullReset(){
+  if(tRAF)cancelAnimationFrame(tRAF);
+  running=false; step=0; selA=null; selT=null;
+  $('tmr').style.display='none';$('tt').textContent='0.00';$('tt').className='tt';
+  $('rprog').style.display='none';
+  renderScene(); updateUI();
+}
+
+/* ============================================================
+   TABLES
+   ============================================================ */
+function updCT(){
+  $('ctb').querySelectorAll('tr').forEach(r=>{
+    const a=+r.dataset.a, d=cRes[a], c=r.querySelectorAll('td');
+    r.classList.remove('filled','latest');
+    if(d){c[3].textContent=d.time.toFixed(2);c[4].textContent=(d.rate*1e5).toFixed(2);r.classList.add('filled');if(a===selA)r.classList.add('latest');}
+    else{c[3].textContent='—';c[4].textContent='—';}
+  });
+}
+function updTT(){
+  $('ttb').querySelectorAll('tr').forEach(r=>{
+    const t=+r.dataset.t, d=tRes[t], c=r.querySelectorAll('td');
+    r.classList.remove('filled','latest');
+    if(d){c[1].textContent=d.time.toFixed(2);c[2].textContent=(d.rate*1e5).toFixed(2);r.classList.add('filled');if(t===selT)r.classList.add('latest');}
+    else{c[1].textContent='—';c[2].textContent='—';}
+  });
+}
+
+/* ============================================================
+   GRAPH
+   ============================================================ */
+function drawGraph(){
+  const c=$('gc'),ctx=c.getContext('2d'),dpr=devicePixelRatio||1;
+  const rect=c.parentElement.getBoundingClientRect();
+  const w=rect.width-16,h=Math.max(rect.height-28,90);
+  c.width=w*dpr;c.height=h*dpr;c.style.width=w+'px';c.style.height=h+'px';
+  ctx.scale(dpr,dpr);ctx.clearRect(0,0,w,h);
+  const p={t:14,r:14,b:28,l:46},gw=w-p.l-p.r,gh=h-p.t-p.b;
+  let pts=[],has=false;
+
+  if(mode==='conc'){
+    CC.forEach(c=>{if(cRes[c.a]){pts.push({x:c.ki,y:cRes[c.a].rate*1e5});has=true;}});
+    if(!has){noData(ctx,w,h);return;}
+    const xn=0,xx=.06,yn=0,yx=Math.ceil(Math.max(...pts.map(q=>q.y))*1.3)||1;
+    grid(ctx,p,gw,gh,xn,xx,yn,yx,v=>v.toFixed(3),v=>v.toFixed(1),'[KI] mol/L','v ×10⁻⁵');
+    pts.sort((a,b)=>a.x-b.x);
+    // Trend line
+    if(pts.length>=2){
+      const k=pts.reduce((s,q)=>s+q.y/q.x,0)/pts.length;
+      ctx.beginPath();ctx.strokeStyle='rgba(21,101,192,.15)';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);
+      ctx.moveTo(p.l,p.t+gh);ctx.lineTo(p.l+gw,p.t+gh-((k*xx)/(yx-yn))*gh);ctx.stroke();ctx.setLineDash([]);
+      ctx.fillStyle='rgba(21,101,192,.3)';ctx.font='8px "M PLUS Rounded 1c"';
+      ctx.fillText('v∝[KI]',p.l+gw-28,p.t+gh-((k*xx)/(yx-yn))*gh-4);
+    }
+    if(pts.length>1) ln(ctx,pts,p,gw,gh,xn,xx,yn,yx,'#1565c0');
+    pts.forEach(q=>dt(ctx,q,p,gw,gh,xn,xx,yn,yx,'#1565c0'));
+  } else {
+    TC.forEach(t=>{if(tRes[t]){pts.push({x:t,y:tRes[t].rate*1e5});has=true;}});
+    if(!has){noData(ctx,w,h);return;}
+    const xn=15,xx=45,yn=0,yx=Math.ceil(Math.max(...pts.map(q=>q.y))*1.3)||1;
+    grid(ctx,p,gw,gh,xn,xx,yn,yx,v=>v.toFixed(0)+'℃',v=>v.toFixed(1),'温度 ℃','v ×10⁻⁵');
+    pts.sort((a,b)=>a.x-b.x);
+    if(pts.length>1) ln(ctx,pts,p,gw,gh,xn,xx,yn,yx,'#e65100');
+    pts.forEach(q=>dt(ctx,q,p,gw,gh,xn,xx,yn,yx,'#e65100'));
+  }
+}
+function noData(ctx,w,h){ctx.fillStyle='#ccc';ctx.font='12px "M PLUS Rounded 1c"';ctx.textAlign='center';ctx.fillText('実験データがここに表示されます',w/2,h/2);}
+function grid(ctx,p,gw,gh,xn,xx,yn,yx,xF,yF,xL,yL){
+  ctx.strokeStyle='#e0d8c8';ctx.lineWidth=1;
+  for(let i=0;i<=5;i++){const x=p.l+i/5*gw;ctx.beginPath();ctx.moveTo(x,p.t);ctx.lineTo(x,p.t+gh);ctx.stroke();ctx.fillStyle='#aaa';ctx.font='8px JetBrains Mono';ctx.textAlign='center';ctx.fillText(xF(xn+(xx-xn)*i/5),x,p.t+gh+12);}
+  for(let i=0;i<=4;i++){const y=p.t+gh-i/4*gh;ctx.beginPath();ctx.moveTo(p.l,y);ctx.lineTo(p.l+gw,y);ctx.stroke();ctx.fillStyle='#aaa';ctx.font='8px JetBrains Mono';ctx.textAlign='right';ctx.fillText(yF(yn+(yx-yn)*i/4),p.l-4,y+3);}
+  ctx.strokeStyle='#bbb';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(p.l,p.t);ctx.lineTo(p.l,p.t+gh);ctx.lineTo(p.l+gw,p.t+gh);ctx.stroke();
+  ctx.fillStyle='#999';ctx.font='10px "M PLUS Rounded 1c"';ctx.textAlign='center';ctx.fillText(xL,p.l+gw/2,p.t+gh+25);
+  ctx.save();ctx.translate(10,p.t+gh/2);ctx.rotate(-Math.PI/2);ctx.fillText(yL,0,0);ctx.restore();
+}
+function ln(ctx,pts,p,gw,gh,xn,xx,yn,yx,col){ctx.beginPath();ctx.strokeStyle=col;ctx.lineWidth=2.5;ctx.lineJoin='round';pts.forEach((q,i)=>{const px=p.l+(q.x-xn)/(xx-xn)*gw,py=p.t+gh-(q.y-yn)/(yx-yn)*gh;i?ctx.lineTo(px,py):ctx.moveTo(px,py);});ctx.stroke();}
+function dt(ctx,q,p,gw,gh,xn,xx,yn,yx,col){const px=p.l+(q.x-xn)/(xx-xn)*gw,py=p.t+gh-(q.y-yn)/(yx-yn)*gh;ctx.beginPath();ctx.arc(px,py,5,0,Math.PI*2);ctx.fillStyle=col;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();}
+
+/* ============================================================
+   ANALYSIS
+   ============================================================ */
+function doAnalysis(){
+  // Conc
+  const cn=Object.keys(cRes).length;
+  if(cn>=2){
+    let h='';
+    const rats=[];
+    CC.forEach(c=>{if(cRes[c.a]){const v=cRes[c.a].rate*1e5;rats.push({ki:c.ki,v});}});
+    h+='<b>v / [KI] の比を確認：</b><br>';
+    rats.forEach(r=>{h+=`[KI]=${r.ki} → v=${r.v.toFixed(2)} → v/[KI]= <span class="av">${(r.v/r.ki).toFixed(1)}</span><br>`;});
+    if(rats.length>=2){
+      const vals=rats.map(r=>r.v/r.ki);
+      const avg=vals.reduce((a,b)=>a+b)/vals.length;
+      const spread=(Math.max(...vals)-Math.min(...vals))/avg;
+      h+=spread<.3
+        ?'<br>→ v/[KI]はほぼ一定 → <span class="av">v = k[KI]（1次反応）が成立！</span>'
+        :'<br>→ もう少しデータを集めると精度が上がります';
+    }
+    if(cn>=4) h+='<br><br>✅ 全4条件完了！ 濃度が2倍 → 速度も約2倍を確認しましたか？';
+    $('ac1').innerHTML=h;
+  }
+
+  // Temp
+  const tn=Object.keys(tRes).length;
+  if(tn>=2){
+    let h='<b>10K上昇ごとの速度比：</b><br>';
+    const ts=Object.keys(tRes).map(Number).sort((a,b)=>a-b);
+    for(let i=1;i<ts.length;i++){
+      if(ts[i]-ts[i-1]===10){
+        const ratio=tRes[ts[i]].rate/tRes[ts[i-1]].rate;
+        h+=`${ts[i-1]}℃→${ts[i]}℃：<span class="av">${ratio.toFixed(1)}倍</span>`;
+        h+=ratio>=1.8&&ratio<=3.5?' ✅ 仮説と一致！':'';
+        h+='<br>';
+      }
+    }
+    if(tn>=3) h+='<br>→ 温度10K上昇ごとに約2〜3倍 → <span class="av">アレニウスの式</span> で説明可能';
+    $('at1').innerHTML=h;
+  }
+}
+
+/* ============================================================
+   CLEAR
+   ============================================================ */
+function clearData(){
+  if(mode==='conc'){cRes={};updCT();$('ac1').textContent='2条件以上のデータで自動分析します';}
+  else{tRes={};updTT();$('at1').textContent='2条件以上のデータで自動分析します';}
+  fullReset(); drawGraph();
+}
+
+/* ============================================================
+   INIT
+   ============================================================ */
+renderScene(); updateUI(); drawGraph();
+window.addEventListener('resize',()=>{drawGraph();});
+</script>
+</body>
+</html>
